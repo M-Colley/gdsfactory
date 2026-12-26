@@ -119,6 +119,18 @@ def _row_width(
     return width
 
 
+def _rotated_size(component: Component, rotation: float) -> tuple[float, float]:
+    """The bounding-box size of `component` as a child rotated by `rotation`."""
+    if not rotation:
+        return component.xsize, component.ysize
+    from gdsfactory import Component
+
+    parent = Component()
+    reference = parent << component
+    reference.rotate(rotation)
+    return reference.xmax - reference.xmin, reference.ymax - reference.ymin
+
+
 @mirrors("gdsfactory.pack.pack")
 def pack(
     component_list: Sequence[ComponentSpec],
@@ -151,7 +163,7 @@ def pack(
     below 1.01 is rejected as there. A component larger than `max_size`
     (with `spacing`) raises `ValueError`, as there.
 
-    Each child is rotated and mirrored, then centred on its slot. With `text`,
+    Each child is rotated and mirrored, then centred on a slot of its rotated size. With `text`,
     each child gets one `text(f"{text_prefix}{n}")` label per
     `(text_offsets, text_anchors)` pair (`n` counts from 1 across all bins),
     its origin on that anchor of the child's bounding box plus the offset.
@@ -233,47 +245,48 @@ def pack(
         c if isinstance(c, Component) else get_component(c) for c in component_list
     ]
     for component in components:
-        w = int((component.xsize + spacing) / precision)
-        h = int((component.ysize + spacing) / precision)
+        xsize, ysize = _rotated_size(component, rotation)
+        w = int((xsize + spacing) / precision)
+        h = int((ysize + spacing) / precision)
         if w > max_steps[0]:
             raise ValueError(
                 f"pack() failed because Component {component.name!r} has x dimension "
                 "larger than `max_size` and cannot be packed.\n"
-                f"xsize = {component.xsize}, max_xsize = {int(precision * w)}"
+                f"xsize = {xsize}, max_xsize = {int(precision * w)}"
             )
         if h > max_steps[1]:
             raise ValueError(
                 f"pack() failed because Component {component.name!r} has y dimension "
                 "larger than `max_size` and cannot be packed.\n"
-                f"ysize = {component.ysize}, max_ysize = {int(precision * h)}"
+                f"ysize = {ysize}, max_ysize = {int(precision * h)}"
             )
     if sort_by_area:
         components.sort(key=lambda c: c.xsize * c.ysize, reverse=True)
-    sizes = [(component.xsize, component.ysize) for component in components]
+    sizes = [_rotated_size(component, rotation) for component in components]
     width = _row_width(sizes, spacing, aspect_ratio, max_size[0])
 
-    # The shelf slots: (bin, x, y) of each component's unrotated box.
+    # The shelf slots: (bin, x, y) of each component's rotated box.
     slots = []
     bin_index = 0
     x = y = row_height = 0.0
-    for component in components:
-        if x > 0 and x + component.xsize > width:
+    for xsize, ysize in sizes:
+        if x > 0 and x + xsize > width:
             x = 0.0
             y += row_height + spacing
             row_height = 0.0
-        if max_size[1] is not None and y + component.ysize > max_size[1] and slots:
+        if max_size[1] is not None and y + ysize > max_size[1] and slots:
             bin_index += 1
             x = y = row_height = 0.0
         slots.append((bin_index, x, y))
-        x += component.xsize + spacing
-        row_height = max(row_height, component.ysize)
+        x += xsize + spacing
+        row_height = max(row_height, ysize)
 
     bins = [Component() for _ in range(bin_index + 1)] if components else [Component()]
     index = 0
-    for component, (slot_bin, x, y) in zip(components, slots):
+    for component, (xsize, ysize), (slot_bin, x, y) in zip(components, sizes, slots):
         packed = bins[slot_bin]
-        w = int((component.xsize + spacing) / precision)
-        h = int((component.ysize + spacing) / precision)
+        w = int((xsize + spacing) / precision)
+        h = int((ysize + spacing) / precision)
         # `index` counts over all bins: gdsfactory9 restarts it in each bin, where
         # a repeated component then takes its namesake's slot in an earlier bin.
         name = f"{component.name}_{index}"

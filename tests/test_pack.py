@@ -4,6 +4,7 @@ import pathlib
 
 import gdsfactory as gf
 import numpy as np
+import pytest
 
 
 def _boxes(packed: gf.Component) -> list[tuple[float, float, float, float]]:
@@ -112,3 +113,11 @@ def test_pack_csvpath_keeps_every_bin(tmp_path: pathlib.Path) -> None:
 
     again = gf.pack(components, spacing=1, max_size=(50, 50), csvpath=str(path))
     assert [_boxes(packed) for packed in again] == [_boxes(packed) for packed in bins]
+
+
+@pytest.mark.parametrize("rotation", [45, 90])
+def test_pack_rotated_components_do_not_overlap(rotation: int) -> None:
+    """The slots have the size of the rotated component."""
+    bar = gf.components.rectangle(size=(20, 2), port_type=None)
+    bins = gf.pack([bar] * 3, spacing=1, rotation=rotation)
+    assert [_overlaps(packed) for packed in bins] == [0]

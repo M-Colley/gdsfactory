@@ -2697,7 +2697,9 @@ the child's bounding box; `labels` must match the children in number.
 `csvpath` keeps a `name,x,y,w,h` row per placed child (gdsfactory's units)
 whose saved rows override the packer's slot. The number in `name` counts over
 all bins; gdsfactory9 restarts it in each bin, so there a repeated component can
-take a slot from an earlier bin and overlap its neighbours. A child larger than
+take a slot from an earlier bin and overlap its neighbours. Slots have the size
+of the rotated child; gdsfactory9 takes the unrotated size, so rotated children
+can overlap there. A child larger than
 `max_size` raises `ValueError`. gdsfactory10 does not write
 `info['text_label']`, as a child is an immutable store cell.
 

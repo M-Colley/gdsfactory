@@ -21,7 +21,7 @@ gdsfactory9's rectpack growth step; the shelf fits in one pass, and a value
 below 1.01 is rejected as there. A component larger than `max_size`
 (with `spacing`) raises `ValueError`, as there.
 
-Each child is rotated and mirrored, then centred on its slot. With `text`,
+Each child is rotated and mirrored, then centred on a slot of its rotated size. With `text`,
 each child gets one `text(f"{text_prefix}{n}")` label per
 `(text_offsets, text_anchors)` pair (`n` counts from 1 across all bins),
 its origin on that anchor of the child's bounding box plus the offset.
